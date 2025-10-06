@@ -1,12 +1,20 @@
 <?php
+require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/db.php';
+
+// Require user to be logged in
+requireLogin();
+
+// Get current user
+$currentUser = getCurrentUser();
 
 $search = isset($_GET['q']) ? trim($_GET['q']) : '';
 $statusFilter = isset($_GET['status']) ? $_GET['status'] : '';
 
-$where = [];
-$params = [];
-$types = '';
+$where = ['user_id = ?'];
+$params = [$_SESSION['user_id']];
+$types = 'i';
+
 if ($search !== '') {
 	$where[] = "(title LIKE CONCAT('%', ?, '%') OR description LIKE CONCAT('%', ?, '%'))";
 	$params[] = $search; $params[] = $search; $types .= 'ss';
@@ -16,17 +24,12 @@ if ($statusFilter === 'Pending' || $statusFilter === 'Completed') {
 	$params[] = $statusFilter; $types .= 's';
 }
 
-$sql = "SELECT id, title, description, status, created_at FROM tasks";
-if (count($where) > 0) {
-	$sql .= ' WHERE ' . implode(' AND ', $where);
-}
+$sql = "SELECT id, title, description, status, created_at FROM tasks WHERE " . implode(' AND ', $where);
 $sql .= " ORDER BY status = 'Pending' DESC, created_at DESC";
 
-$stmt = $mysqli->prepare($sql);
-if ($stmt && $types !== '') {
-	$stmt->bind_param($types, ...$params);
-}
+$stmt = $conn->prepare($sql);
 if ($stmt) {
+	$stmt->bind_param($types, ...$params);
 	$stmt->execute();
 	$list = $stmt->get_result();
 } else {
@@ -48,6 +51,8 @@ if ($stmt) {
 <div class="container" style="padding-top:24px;">
 	<header class="mb-3 text-center">
 		<h2 class="mb-0">Task Manager Report</h2>
+		<p class="text-muted mb-2">User: <?php echo h($currentUser['username']); ?> (<?php echo h($currentUser['email']); ?>)</p>
+		<p class="text-muted mb-0">Generated on: <?php echo date('Y-m-d H:i:s'); ?></p>
 		<hr>
 	</header>
 	<div class="no-print" style="margin-bottom: 12px;">
